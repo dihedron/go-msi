@@ -260,6 +260,12 @@ type ComponentBuilder interface {
 	// P3: basic/compat registry (single value).
 	WithRegistry(root RegistryRoot, key, name string, value any) ComponentBuilder
 
+	// WithRemoveFolder removes directory, if it is empty, when this component is
+	// removed. directory is a Directory ID, standard directories included, or a
+	// property holding a full path. Windows Installer requires this for folders
+	// the package creates in the user profile (ICE64).
+	WithRemoveFolder(directory string) ComponentBuilder
+
 	// Shortcut adds a shortcut owned by this component. For a non-advertised
 	// shortcut, target is an MSI formatted path such as "[INSTALLFOLDER]app.exe".
 	// A [#FileKey] reference requires the actual File-table key, not a filename.
@@ -374,6 +380,8 @@ type msiPackage struct {
 	serviceInstallEntries []serviceInstallEntry
 	serviceControlEntries []serviceControlEntry
 
+	removeFolderEntries []removeFolderEntry
+
 	// P4 upgrades + launch conditions.
 	upgradeEntries   []upgradeEntry
 	launchConditions []launchConditionEntry
@@ -436,6 +444,10 @@ type iconEntry struct {
 type binaryEntry struct {
 	name string
 	src  FileSource
+}
+
+type removeFolderEntry struct {
+	directory, component string
 }
 
 type registryEntry struct {
@@ -948,6 +960,15 @@ func (c *compHandle) WithRegistry(root RegistryRoot, key, name string, value any
 	c.pkg.registryEntries = append(c.pkg.registryEntries, registryEntry{
 		root: root, key: key, name: name, value: value, component: c.id,
 	})
+	return c
+}
+
+func (c *compHandle) WithRemoveFolder(directory string) ComponentBuilder {
+	if directory == "" {
+		c.pkg.errs = append(c.pkg.errs, fmt.Errorf("msi: component %q: RemoveFolder needs a directory", c.id))
+		return c
+	}
+	c.pkg.removeFolderEntries = append(c.pkg.removeFolderEntries, removeFolderEntry{directory: directory, component: c.id})
 	return c
 }
 
