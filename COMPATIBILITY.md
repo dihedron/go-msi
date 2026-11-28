@@ -144,3 +144,17 @@ used only for validation: shipped/installed names are never uppercased. Differen
 errors, affected fixtures, control/audit failures and native execution failures
 still fail the job. This records the raw SDK limitation without treating its
 internal error as a successful check or suppressing collision validation.
+
+## Removing folders
+
+`ComponentBuilder` gained the method `WithRemoveFolder`. Code that calls the
+builder is not affected, but an independent implementation or mock of that
+interface must add the method. The `RemoveFile` table columns now match the Windows
+Installer schema: `FileName` is a nullable, localizable `WildCardFilename`, and
+`DirProperty` and `InstallMode` are not nullable. Packages without these rows are
+unchanged.
+
+`scripts/verify_remove_folder_windows.ps1`, part of the `windows-compatibility`
+job, validates a per-user package with Darice and has Windows Installer remove it
+after its folders already existed: empty folders are removed, while a folder holding
+a user file is preserved, with its parent.
